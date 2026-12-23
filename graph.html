@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; worker-src 'self'; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>센서 흐름 그래프</title>
+<style>
+:root{color-scheme:light;--bg:#eef2f3;--card:#fff;--ink:#16282e;--sub:#566a71;--line:#d3dde0;--grid:#e6ecee;--main:#0b6477;--soft:#e2eff2;
+--s1:#2a78d6;--s2:#eb6834;--risk:#dc3c3d;--bad:#a92c21;--badbg:#fdeae7}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a1e;--card:#18252a;--ink:#e6eff1;--sub:#9db0b6;--line:#304249;--grid:#25343a;--main:#5cbdd2;--soft:#1d353c;
+--s1:#3987e5;--s2:#d95926;--risk:#ea5a5b;--bad:#ff9d90;--badbg:#43211d}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
+main{max-width:1120px;margin:0 auto;padding:36px 20px 80px}
+h1{font-size:28px;line-height:1.3;margin:0 0 4px;letter-spacing:-.02em}h2{font-size:18px;margin:0 0 4px}p{margin:0}
+.sub{color:var(--sub);font-size:14px;overflow-wrap:anywhere}
+a{color:var(--main)}.top{float:right;margin-top:10px;font-size:14px;font-weight:600}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px;margin-top:20px}
+input:not([type=checkbox]),select{font:inherit;font-size:15px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;max-width:100%}
+input[type=checkbox]{accent-color:var(--main);width:18px;height:18px;margin:0;flex:none}
+button{font:inherit;font-size:15px;font-weight:600;color:var(--main);background:var(--soft);border:0;border-radius:6px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:20px}.bar label,.f{font-size:14px;font-weight:600}.bar label>*{display:block;margin-top:3px}
+.ck{display:flex;flex-wrap:wrap;gap:8px 20px;margin:12px 0}.ck label{display:flex;gap:7px;align-items:center;font-size:15px;cursor:pointer}
+.msg{padding:12px 14px;border-radius:6px;background:var(--badbg);color:var(--bad);margin-top:16px;overflow-wrap:anywhere}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:20px;gap:20px}
+.kpi b{display:block;font-size:25px;line-height:1.35;letter-spacing:-.01em}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--sub);margin:4px 0 8px}.key span{display:flex;align-items:center;gap:7px}
+.key i{width:18px;height:3px;border-radius:2px}.key .b{height:13px;background:color-mix(in srgb,var(--risk) 22%,transparent);border-top:3px solid var(--risk);border-radius:0}.key .o{height:13px;background:color-mix(in srgb,var(--sub) 28%,transparent);border-bottom:3px solid var(--sub);border-radius:0}.key .d{height:0;border-top:2px dashed var(--sub)}
+.pn{margin-top:14px}.pn h3{font-size:15px;margin:0;display:flex;justify-content:space-between;gap:10px}.pn h3 span{font-weight:400;font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;overflow:visible;touch-action:pan-y}svg text{fill:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
+.gl{stroke:var(--grid)}.l1,.l2{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.l1{stroke:var(--s1)}.l2{stroke:var(--s2)}
+.lim{stroke:var(--sub);stroke-dasharray:5 4;stroke-width:1.5}.rk{fill:var(--risk);opacity:.16}.rt{fill:var(--risk)}.ch{stroke:var(--ink);stroke-width:1;opacity:.55}
+.ft{fill:var(--sub);opacity:.22}.fb{fill:var(--sub)}
+.bk{fill:var(--risk)}.bn{fill:var(--line)}g.dy:hover .bk,g.dy:focus .bk{opacity:.75}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 12px;font-size:14px;box-shadow:0 4px 16px #0003;max-width:290px}
+#tip div{display:flex;gap:8px;align-items:center}#tip i{width:12px;height:3px;flex:none}#tip b{font-variant-numeric:tabular-nums}
+dl{margin:0}dl div{padding:12px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:180px 1fr;gap:4px 16px}dl div:first-child{border:0}dt{font-weight:600}dd{margin:0}
+.tw{overflow:auto;max-height:420px;margin-top:12px}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}.tw th{position:sticky;top:0;background:var(--card)}th{color:var(--sub)}td.n,th.n{text-align:right}
+#cd input[type=text]{width:110px}#cd label{display:flex;gap:8px;align-items:center}
+details summary{cursor:pointer;font-weight:600;color:var(--main);font-size:15px}
+ul{margin:8px 0 0;padding-left:20px;font-size:14px;color:var(--sub)}li{margin:5px 0}
+.busy{opacity:.5}
+@media(max-width:600px){dl div{grid-template-columns:1fr}.top{float:none;display:block;margin:0 0 6px}}
+@media print{#gd,.bar,.ck,.top,#cs,#xs,#tip{display:none!important}section{break-inside:avoid}body{background:#fff}}
+#rv{display:grid;grid-template-columns:290px 1fr;gap:28px;padding:28px 24px;align-items:start}
+.ro{position:sticky;top:20px;display:grid;gap:12px;justify-items:stretch}.ro label:not(.ck label){font-size:14px;font-weight:600}.ro input:not([type=checkbox]){display:block;width:100%;margin-top:3px}.ro .ck{margin:-6px 0 0;gap:6px 16px}.ro .msg{margin:0}
+.pw{overflow:auto}#a4{width:210mm;height:297mm;overflow:hidden;padding:15mm 20mm 13mm;margin:0 auto;background:#fff;color:#16282e;box-shadow:0 2px 16px #0003;font-size:11pt;line-height:1.5;color-scheme:light;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#a4{--ink:#16282e;--sub:#566a71;--grid:#e6ecee;--line:#d3dde0;--s1:#2a78d6;--s2:#eb6834;--risk:#dc3c3d}#c svg .h{font-weight:700;font-size:13px;fill:#16282e}#a4 h1{font-size:18pt;margin:0;line-height:1.3}#a4 h2{font-size:12pt;margin:9pt 0 3pt;line-height:1.3}#a4 #m{font-size:9pt;color:#566a71;padding-bottom:4pt;border-bottom:1px solid #566a71}
+#a4 ul{margin:0;padding-left:4mm;font-size:11pt;color:inherit;list-style:"- "}#a4 li{margin:0}#a4 #n{font-size:9pt;color:#566a71;line-height:1.45}
+#a4 [contenteditable]:hover{background:#f3f7f8}#k{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:7pt;border:1px solid #bfcacd}#k div{text-align:center;padding:4pt 2pt;border-left:1px solid #bfcacd}#k div:first-child{border:0}#k span{display:block;font-size:9pt;color:#566a71;line-height:1.4}#k b{font-size:13pt;line-height:1.3}
+#a4 table{font-size:10pt;line-height:1.3}#a4 th,#a4 td{border:1px solid #bfcacd;padding:3pt 5pt;color:inherit;text-align:center;white-space:normal;position:static}#a4 th{background:#eef2f3}#a4 tr>:last-child{text-align:left}#c svg{overflow:hidden}
+@media(max-width:1100px){#rv{grid-template-columns:1fr;padding:20px}.ro{position:static}}
+@media print{body.rep #rv{display:block;padding:0}body.rep .ro,body.rep main{display:none!important}body.rep .pw{overflow:visible}body.rep #a4{box-shadow:none;margin:0;height:296.5mm}}
+.pri{background:var(--main);color:var(--card)}
+.ph{display:grid;grid-template-columns:155px 1fr auto;gap:2px 12px;align-items:center;font-size:14px;margin-top:6px}
+.ph .t{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:60px}.ph .t i{display:block;height:100%;width:0;background:var(--main);border-radius:4px;transition:width .4s}
+.ph.done .t i{background:var(--ok,var(--main))}.ph.idle .t i{width:30%;animation:slide 1.4s infinite linear;transition:none}.ph .r{color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+@media(prefers-reduced-motion:reduce){.ph.idle .t i{animation:none;width:100%;opacity:.4}}
+@media(max-width:560px){.ph{grid-template-columns:1fr auto}.ph .t{grid-column:1/3;grid-row:2}}
+</style></head><body><main>
+<a class="top" href="#" id="back">데이터 처리로 돌아가기</a>
+<h1>센서 흐름 그래프</h1><p class="sub" id="path">불러오는 중입니다.</p>
+<div class="bar">
+<label id="gb" hidden>측정 묶음<select id="group"></select></label>
+<label>시작일<input type="date" id="from"></label><label>종료일<input type="date" id="to"></label>
+<button id="all">전체 기간</button><button id="pick">다른 데이터 보기</button><button class="pri" id="ro" hidden>1장 보고서 만들기</button></div>
+
+<div id="pb" style="margin-top:16px" hidden></div>
+<div class="msg" id="err" role="alert" hidden></div>
+<div id="view" hidden>
+<div class="kpi" id="kpi"></div>
+<section><h2>시간에 따른 흐름</h2><p class="sub" id="res"></p>
+<div class="ck" id="ck" role="group" aria-label="그래프로 볼 센서"></div>
+<div class="ck" id="ov" role="group" aria-label="함께 표시할 것"><label><input type="checkbox" value="rk" checked>위험 구간 표시</label><label><input type="checkbox" value="lim" checked>기준값 표시</label><label><input type="checkbox" value="ft" checked>고장 구간 표시</label></div>
+<div class="key"><span><i style="background:var(--s1)"></i>측정값</span><span><i style="background:var(--s2)"></i>추정값(예측·생성)</span><span data-k="rk"><i class="b"></i>부식 위험 구간</span><span data-k="ft"><i class="o"></i>센서 고장</span><span data-k="lim"><i class="d"></i>기준값</span></div>
+<div id="pn"></div></section>
+<section><h2>날짜별 위험 시간</h2><p class="sub">하루 중 부식 위험 구간에 든 시간입니다. 회색 표시는 센서값이 모자라 판정하지 못한 날입니다.</p><div id="dy" style="margin-top:14px"></div></section>
+<section><h2>부식 위험 구간</h2><p class="sub" id="ps"></p><div class="tw" id="pt"></div></section>
+<section id="xs"><h2>그래프 저장</h2><p class="sub">저장할 그래프를 고르세요. 위에서 정한 기간과 표시 설정이 그대로 들어갑니다.</p>
+<div class="ck" id="xc" role="group" aria-label="저장할 그래프"></div>
+<div class="bar" style="margin-top:0"><label>제목 (선택)<input type="text" id="xt" placeholder="예: A지점 11월 수질" style="width:240px"></label>
+<label>묶는 방식<select id="xm"><option value="one">한 장으로</option><option value="each">그래프마다 따로</option></select></label>
+<label>형식<select id="xf"><option value="png">PNG (보고서용)</option><option value="svg">SVG (확대해도 선명)</option></select></label></div>
+<div class="bar" style="margin-top:14px"><button class="pri" id="xg">그래프 저장</button><button id="xp">한 장으로 복사</button><button id="xd">고른 센서 데이터 저장 (CSV)</button><button id="xr">위험 구간 표 저장 (CSV)</button></div>
+<p class="sub" id="xi" aria-live="polite" style="margin-top:10px"></p></section>
+<section id="nb"><h2>데이터에서 보이는 점</h2><dl id="nt"></dl></section>
+<section id="cs"><h2>위험 판정 기준</h2><p class="sub">기준값을 비우면 이 데이터의 상위 25%(낮을수록 위험한 항목은 하위 25%) 값을 씁니다. 현장 기준이 있으면 직접 넣으세요.</p>
+<div class="tw"><table><thead><tr><th>판정에 쓸 센서</th><th>위험한 방향</th><th>기준값</th></tr></thead><tbody id="cd"></tbody></table></div>
+<div class="bar" style="margin-top:14px"><label>동시에 걸려야 하는 조건 수<input type="number" id="need" min="1" value="2" style="width:90px"></label>
+<label>이어져야 하는 시간<input type="number" id="hold" min="1" value="3" style="width:90px"></label><button id="def">처음 기준으로</button></div>
+<div class="ck" style="margin-bottom:0"><label><input type="checkbox" id="ue">추정값도 위험 판정에 넣기</label></div></section>
+<section><details><summary>판정의 한계와 근거</summary><ul>
+<li>이 화면은 부식이 일어나기 쉬운 수질 조건을 찾습니다. 실제 부식 시작은 부식 속도 측정, 철 농도, 육안 점검으로 확인해야 합니다.</li>
+<li>자동 기준값은 이 데이터 안에서의 상대 기준이라, 수질이 좋은 곳에서도 위험 구간이 나올 수 있습니다.</li>
+<li>DO: 용존산소를 약 9에서 2 mg/L로 낮춘 실험에서 탄소강관 부식 속도가 약 75% 줄었습니다. 같은 실험에서 pH 6과 8의 차이는 뚜렷하지 않았습니다. 위험 기준 농도는 제시하지 않았습니다. <a href="https://koreascience.kr/article/JAKO200903538424452.pdf" target="_blank" rel="noopener">Jung 외, 2009</a></li>
+<li>pH: 5 이하에서 강관이 빠르게 부식되고 9 이상에서 보호막이 생긴다고 보고하며, 정수 처리 목표로 7.0~7.8을 제안합니다. <a href="https://koreascience.kr/article/JAKO200629464762548.pdf" target="_blank" rel="noopener">서대근·왕창근, 2006</a></li>
+<li>수온, TDS: 수도관 부식에 영향을 주는 인자로 꼽힙니다. 이 화면은 둘 다 높을수록 불리하다고 가정하며, 방향은 위에서 바꿀 수 있습니다. <a href="https://koreascience.kr/article/JAKO201119074241196.pdf" target="_blank" rel="noopener">관련 논문, 2011</a></li>
+</ul></details></section>
+</div></main>
+<div id="rv" hidden><div class="ro"><button id="rx">그래프로 돌아가기</button><h2>1장 보고서</h2>
+<p class="sub">종이 위의 글을 눌러 바로 고칠 수 있습니다. 기간과 판정 기준은 그래프 화면의 설정을 따릅니다.</p>
+<label>제목<input type="text" id="r1"></label><label>소속·작성자<input type="text" id="r2" placeholder="비우면 표시하지 않음"></label><label>작성일<input type="date" id="r3"></label>
+<div class="f">넣을 그래프</div><div class="ck" id="rc" role="group" aria-label="보고서에 넣을 그래프"></div>
+<div class="f">넣을 내용</div><div class="ck"><label><input type="checkbox" id="rk" checked>주요 수치</label><label><input type="checkbox" id="rt" checked>위험 구간 표</label></div>
+<div class="msg" id="rw" role="status" hidden></div>
+<button class="pri" id="rh" hidden>한글(HWPX) 저장</button><button class="pri" id="rp">PDF 저장·인쇄</button><button id="rr">글 처음대로</button>
+<p class="sub" id="rs" aria-live="polite"></p></div>
+<div class="pw"><article id="a4"><h1 id="t"></h1><p id="m"></p><h2></h2><ul id="s" contenteditable="true" aria-label="요약"></ul><div id="k"></div>
+<h2 id="ch"></h2><div id="c"></div><h2 id="bh"></h2><table id="b"></table><h2></h2><ul id="n" contenteditable="true" aria-label="판정 기준과 유의사항"></ul></article></div></div>
+<div id="tip" hidden></div>
+<script>if(location.protocol==='file:'){document.body.innerHTML='<main><h1>이 파일을 직접 열면 작동하지 않습니다</h1><p>앱 폴더의 <b>start.bat</b>을 더블클릭하세요. 검은 창이 뜨고 앱이 자동으로 열립니다.</p><p style="margin-top:12px">검은 창이 이미 떠 있으면 <a href="http://127.0.0.1:8871/">여기를 눌러 앱을 여세요</a>.</p></main>';throw 0}</script>
+<script>if(location.protocol!=="file:"){
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
+const DAY='\u0000day';let picked=null,D=null,path='',conds=null,shown=null,seq=0;
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const sv=(t,a,p,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;p&&p.append(e);return e};
+const p2=n=>String(n).padStart(2,'0'),T=s=>new Date(s).getTime();
+const fd=t=>{const d=new Date(t);return`${d.getMonth()+1}월 ${d.getDate()}일`},ft=t=>{const d=new Date(t);return`${fd(t)} ${p2(d.getHours())}:${p2(d.getMinutes())}`};
+const dur=h=>h<48?`${h}시간`:`${Math.floor(h/24)}일${h%24?` ${h%24}시간`:''}`;
+const nf=x=>x==null?'없음':x.toLocaleString('ko',{maximumFractionDigits:2});
+const pc=x=>x>0&&x<.001?'0.1% 미만':(x*100).toFixed(1).replace('.0','')+'%';
+async function api(p,b={}){if(p==='graph')return parent.graphApi(b);if(p==='progress')return{name:''};throw Error('웹 버전에는 없는 기능입니다.')}
+const sp=s=>{s=Math.round(s);return s<60?`${s}초`:s<3600?`${Math.floor(s/60)}분 ${s%60}초`:`${Math.floor(s/3600)}시간 ${Math.floor(s%3600/60)}분`};
+// 진행률 바 한 줄 갱신 (다시 만들지 않아 움직임이 끊기지 않음)
+function bar(box,i,p){let r=box.children[i];if(!r){r=document.createElement('div');r.innerHTML='<span></span><div class="t" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="r"></span>';box.append(r)}
+ const known=p.done||p.all>0,v=p.done?100:p.all?Math.floor(p.now/p.all*100):0,t=r.children[1];r.className='ph'+(p.done?' done':known?'':' idle');
+ r.children[0].textContent=p.name;t.setAttribute('aria-label',p.name);if(known)t.setAttribute('aria-valuenow',v);else t.removeAttribute('aria-valuenow');t.firstChild.style.width=known?v+'%':'';
+ r.children[2].textContent=p.done?sp(p.sec):(p.all?`${v}% (${p.now.toLocaleString()}/${p.all.toLocaleString()}${p.unit||''}), `:'')+`${sp(p.sec)} 지남`+(p.left!=null?`, 약 ${sp(Math.max(1,p.left))} 남음`:'')}
+const err=m=>{$('err').hidden=!m;$('err').textContent=m||''};
+async function load(){const n=++seq;$('view').classList.add('busy');const t0=Date.now();let tm;const look=async()=>{if(n!==seq)return;let p=null;try{p=await api('progress')}catch{}if(n!==seq||over)return;$('pb').hidden=false;bar($('pb'),0,p&&p.name?p:{name:D?'다시 계산':'그래프 계산',sec:(Date.now()-t0)/1e3,all:0})};let over=false;tm=setInterval(look,500);
+ try{const d=await api('graph',{path,group:$('group').value,from:$('from').value,to:$('to').value,conds,need:$('need').value,hold:$('hold').value,use_est:$('ue').checked});
+  if(n!==seq)return;err('');D=d;draw()}
+ catch(e){if(n===seq){err(e.message);if(!D)$('path').textContent='엑셀이나 CSV가 들어 있는 폴더를 폴더 열기로 고르면 하위 폴더까지 모두 읽어 그래프로 보여 줍니다.'}}
+ over=true;clearInterval(tm);if(n===seq){$('pb').hidden=true;$('view').classList.remove('busy')}}
+function draw(){$('view').hidden=false;$('path').textContent=D.path+(D.skipped.length?` (그릴 수 없는 파일 ${D.skipped.length}개 제외: ${D.skipped.slice(0,3).join(', ')}${D.skipped.length>3?' 등':''})`:'');
+ $('group').replaceChildren(...D.groups.map(g=>new Option(g,g,false,g===D.group)));$('gb').hidden=D.groups.length<2;
+ for(const i of['from','to']){$(i).min=D.first;$(i).max=D.last}
+ if(!$('from').value)$('from').value=D.first;if(!$('to').value)$('to').value=D.last;
+ const names=Object.keys(D.series);
+ if(!shown){const k=D.conds.filter(c=>c.known).map(c=>c.name);shown=new Set(k.length?k:names.slice(0,4))}
+ $('ck').replaceChildren(...names.map(n=>{const l=el('label'),x=el('input');x.type='checkbox';x.checked=shown.has(n);x.onchange=()=>{x.checked?shown.add(n):shown.delete(n);panels()};l.append(x,n);return l}));
+ const old=picked;picked=new Set([...names,DAY].filter(n=>old?old.has(n):shown.has(n)||n===DAY));
+ $('xc').replaceChildren(...[...names,DAY].map(n=>{const l=el('label'),x=el('input');x.type='checkbox';x.checked=picked.has(n);x.onchange=()=>x.checked?picked.add(n):picked.delete(n);l.append(x,n===DAY?'날짜별 위험 시간':n);return l}));
+ kpi();$('res').textContent=`점 하나가 ${D.step>=3600?nf(D.step/3600)+'시간':D.step>=60?nf(D.step/60)+'분':D.step+'초'} 평균입니다. 기간을 좁히면 더 자세히 보입니다.`;
+ panels();days();table();$('ro').hidden=false;
+ $('nb').hidden=!D.notes.length;$('nt').replaceChildren(...D.notes.map(([a,b])=>{const v=el('div');v.append(el('dt',a),el('dd',b));return v}));rules()}
+function kpi(){const P=D.periods,L=P.reduce((a,p)=>!a||p.h>a.h?p:a,null),no=!D.judged;
+ const none=no?'판정 불가':'없음';
+ $('kpi').replaceChildren(...[
+  ['부식 조건이 처음 시작된 때',P.length?ft(T(P[0].s)):none,P.length?`${dur(P[0].h)} 이어짐`:no?'판정할 센서값이 모자랍니다':'기준에 걸린 구간이 없습니다'],
+  ['위험 구간에 든 시간',no?none:pc(D.risk/D.judged),no?'':`판정한 ${D.judged.toLocaleString()}시간 중 ${D.risk.toLocaleString()}시간`],
+  ['가장 긴 위험 구간',L?dur(L.h):none,L?`${ft(T(L.s))}부터`:''],
+  ['추정값 비율',pc(D.est_share),$('ue').checked?'위험 판정에 포함함':'위험 판정에서 제외함']
+ ].map(([a,b,c])=>{const v=el('div');v.append(el('span',a,'f'),el('b',b),el('span',c,'sub'));return v}))}
+function ticks(a,b,n){const s=(b-a)/n||1,m=10**Math.floor(Math.log10(s)),k=[1,2,5,10].find(k=>k*m>=s)*m,o=[];for(let v=Math.ceil(a/k)*k;v<=b+k*1e-6;v+=k)o.push(+v.toFixed(8));return o}
+function tticks(a,b,w){const H=36e5,c=[1,2,3,6,12,24,48,72,168,336,720,1440,2160].map(h=>h*H),s=c.find(s=>(b-a)/s<=w/85)||c.at(-1),d=new Date(a);d.setHours(0,0,0,0);const o=[];for(let t=+d;t<=b;t+=s)if(t>=a)o.push([t,s<24*H&&new Date(t).getHours()?p2(new Date(t).getHours())+'시':`${new Date(t).getMonth()+1}/${new Date(t).getDate()}`]);return o}
+let hair=[];const show={rk:true,lim:true,ft:true},L=52,R=8;let H=130,DH=150;
+const scale=W=>{const t0=T(D.t0),st=D.step*1e3,t1=t0+st*D.n;return{t0,st,t1,X:t=>L+(t-t0)/(t1-t0)*(W-L-R)}};
+function panelSvg(n,W,last){const {t0,st,t1,X}=scale(W),{v,e}=D.series[n],c=D.conds.find(c=>c.name===n),ok=v.filter(x=>x!=null),h=H+(last?24:6),lim=c.on&&show.lim;
+ if(!ok.length)return null;
+ let a=ok.reduce((p,q)=>Math.min(p,q)),b=ok.reduce((p,q)=>Math.max(p,q));const info=`최소 ${nf(a)}, 최대 ${nf(b)}`,txt=info+(lim?`, 기준 ${nf(c.limit)} ${c.dir==='low'?'이하':'이상'}`:'');
+ if(lim){a=Math.min(a,c.limit);b=Math.max(b,c.limit)}const pad=(b-a)*.08||1;a-=pad;b+=pad;
+ const Y=y=>8+(b-y)/(b-a)*(H-12),s=sv('svg',{viewBox:`0 0 ${W} ${h}`,height:h,role:'img',tabindex:0,'aria-label':`${n} 시간 흐름. ${info}`});
+  const tk=ticks(a,b,3),td=tk.length>1?Math.max(0,-Math.floor(Math.log10(tk[1]-tk[0])+1e-9)):2;for(const y of tk){sv('line',{x1:L,x2:W-R,y1:Y(y),y2:Y(y),class:'gl'},s);sv('text',{x:L-8,y:Y(y)+4,'text-anchor':'end'},s,y.toLocaleString('ko',{minimumFractionDigits:td,maximumFractionDigits:td}))}
+  if(show.rk)for(const p of D.periods){const x=Math.max(L,X(T(p.s))),q=Math.min(W-R,X(T(p.e)));if(q<=x)continue;sv('rect',{x,y:4,width:Math.max(1,q-x),height:H-4,class:'rk'},s);sv('rect',{x,y:4,width:Math.max(1,q-x),height:3,class:'rt'},s)}
+  if(show.ft)for(const [i,j] of D.fault[n]?.r||[]){const x=X(t0+st*i),w=Math.max(2,X(t0+st*j)-x);sv('rect',{x,y:4,width:w,height:H-4,class:'ft'},s);sv('rect',{x,y:H-3,width:w,height:3,class:'fb'},s)}
+  let m='',g='';for(let k=0;k<v.length;k++){if(v[k]==null)continue;const x=X(t0+st*(k+.5)),y=Y(v[k]).toFixed(1),pr=k&&v[k-1]!=null,nx=v[k+1]!=null;
+   if(!pr&&!nx){const z=`M${x.toFixed(1)} ${y}h.1`;e[k]?g+=z:m+=z;continue}
+   if(!pr)continue;const z=`M${X(t0+st*(k-.5)).toFixed(1)} ${Y(v[k-1]).toFixed(1)}L${x.toFixed(1)} ${y}`;e[k]||e[k-1]?g+=z:m+=z}
+  sv('path',{d:m,class:'l1'},s);sv('path',{d:g,class:'l2'},s);
+  if(lim)sv('line',{x1:L,x2:W-R,y1:Y(c.limit),y2:Y(c.limit),class:'lim'},s);
+  if(last)for(const [t,l] of tticks(t0,t1,W-L-R))sv('text',{x:Math.min(X(t),W-R-12),y:H+18,'text-anchor':'middle'},s,l);
+ return{s,h,txt}}
+function panels(){hair=[];const box=$('pn'),W=Math.max(280,box.clientWidth),{t0,st,X}=scale(W);
+ const list=Object.keys(D.series).filter(n=>shown.has(n));
+ if(!list.length){box.replaceChildren(el('p','그래프로 볼 센서를 하나 이상 고르세요.','sub'));return}
+ box.replaceChildren(...list.map((n,i)=>{const w=el('div',null,'pn'),hd=el('h3',n),P=panelSvg(n,W,i===list.length-1);
+  if(!P){w.append(hd,el('p','이 기간에는 값이 없습니다.','sub'));return w}
+  const s=P.s;hd.append(el('span',P.txt));
+  const ln=sv('line',{y1:4,y2:H,x1:0,x2:0,class:'ch',visibility:'hidden'},s);hair.push(ln);
+  let cur=D.n>>1;const at=(k,cx,cy)=>{cur=Math.max(0,Math.min(D.n-1,k));const x=X(t0+st*(cur+.5));hair.forEach(o=>{o.setAttribute('x1',x);o.setAttribute('x2',x);o.setAttribute('visibility','visible')});
+   const t=t0+st*(cur+.5),r=D.periods.some(p=>t>=T(p.s)&&t<T(p.e));
+   tip([ft(t0+st*cur)+(r?' · 위험 구간':''),...list.map(n=>{const q=D.series[n];return[q.e[cur]?'--s2':'--s1',nf(q.v[cur]),n+(D.fault[n]?.r.some(([i,j])=>cur>=i&&cur<j)?' (고장값 있음)':q.v[cur]!=null&&q.e[cur]?' (추정)':'')]})],cx,cy)};
+  s.onpointermove=ev=>{const r=s.getBoundingClientRect();at(Math.floor(((ev.clientX-r.left)/r.width*W-L)/(W-L-R)*D.n),ev.clientX,ev.clientY)};
+  const kb=()=>{const r=s.getBoundingClientRect();at(cur,r.left+X(t0+st*(cur+.5))/W*r.width,r.top+30)};
+  s.onfocus=()=>{if(s.matches(':focus-visible'))kb()};s.onkeydown=ev=>{const d={ArrowLeft:-1,ArrowRight:1}[ev.key];if(d){ev.preventDefault();cur+=d*(ev.shiftKey?10:1);cur=Math.max(0,Math.min(D.n-1,cur));kb()}};
+  s.onpointerleave=s.onblur=untip;w.append(hd,s);return w}))}
+function tip(r,x,y){const t=$('tip');t.replaceChildren(el('strong',r[0]),...r.slice(1).map(([c,v,n])=>{const d=el('div'),i=el('i');i.style.background=c?`var(${c})`:'none';d.append(i,el('b',v),el('span',n,'sub'));return d}));t.hidden=false;
+ const w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(4,x+16+w>innerWidth?x-w-16:x+16)+'px';t.style.top=Math.max(4,Math.min(y+12,innerHeight-h-8))+'px'}
+function untip(){$('tip').hidden=true;hair.forEach(o=>o.setAttribute('visibility','hidden'))}
+function days(){$('dy').replaceChildren(daySvg(Math.max(280,$('dy').clientWidth)))}
+function daySvg(W){const q=D.daily,H=DH,sl=(W-L-R)/q.length,bw=Math.min(24,Math.max(1,sl-2)),mx=Math.max(4,...q.map(d=>d.h)),top=mx>12?24:mx>6?12:mx>4?6:4,Y=h=>8+(1-h/top)*(H-12);
+ const s=sv('svg',{viewBox:`0 0 ${W} ${H+24}`,height:H+24,role:'group','aria-label':'날짜별 위험 시간 막대그래프'});
+ for(const y of[0,top/2,top]){sv('line',{x1:L,x2:W-R,y1:Y(y),y2:Y(y),class:'gl'},s);sv('text',{x:L-8,y:Y(y)+4,'text-anchor':'end'},s,y+'시간')}
+ const ev=Math.max(1,Math.ceil(52/sl));
+ q.forEach((d,i)=>{const x=L+sl*i+(sl-bw)/2,t=T(d.d+'T00:00'),g=sv('g',{class:'dy',tabindex:q.length<=62?0:-1,role:'img','aria-label':`${fd(t)} ${d.n?`위험 ${d.h}시간`:'판정 못 함'}`},s);
+  sv('rect',{x:L+sl*i,y:4,width:sl,height:H-4,fill:'transparent'},g);
+  if(!d.n)sv('rect',{x,y:Y(0)-4,width:bw,height:4,class:'bn'},g);
+  else if(d.h){const y=Y(d.h),r=Math.min(4,bw/2,Y(0)-y);sv('path',{d:`M${x} ${Y(0)}V${y+r}Q${x} ${y} ${x+r} ${y}H${x+bw-r}Q${x+bw} ${y} ${x+bw} ${y+r}V${Y(0)}Z`,class:'bk'},g)}
+  const sh=e=>{const r=g.getBoundingClientRect();tip([fd(t),d.n?[null,`${d.h}시간`,`위험 / 판정 ${d.n}시간`]:[null,'판정 못 함','센서값 부족']],e.clientX??r.left,e.clientY??r.top)};
+  g.onpointermove=sh;g.onfocus=sh;g.onpointerleave=g.onblur=untip;
+  if(i%ev===0)sv('text',{x:L+sl*(i+.5),y:H+18,'text-anchor':'middle'},s,`${new Date(t).getMonth()+1}/${new Date(t).getDate()}`)});
+ return s}
+function table(){const a=D.conds.filter(c=>c.on),P=D.periods;
+ $('ps').textContent=a.length?`${a.length}개 조건 중 ${D.need}개 이상이 ${D.hold}시간 넘게 이어진 구간 ${P.length}개입니다.`.replace('시간 넘게','시간 이상'):'판정에 쓸 센서를 아래에서 고르세요.';
+ if(!P.length){$('pt').replaceChildren();return}
+ const t=el('table'),h=el('tr');['시작','끝','길이'].forEach(x=>h.append(el('th',x)));a.forEach(c=>h.append(el('th',c.name+' 평균','n')));h.append(el('th','주로 걸린 조건'));
+ const th=el('thead');th.append(h);const b=el('tbody');for(const p of P){const r=el('tr');r.append(el('td',ft(T(p.s))),el('td',ft(T(p.e))),el('td',dur(p.h)+(p.est?' (추정 포함)':'')));a.forEach(c=>r.append(el('td',nf(p.mean[c.name]),'n')));r.append(el('td',p.hit.join(', ')||'번갈아 걸림'));b.append(r)}
+ t.append(th,b);$('pt').replaceChildren(t)}
+function rules(){const ch=()=>{conds={};document.querySelectorAll('#cd tr').forEach(r=>{const [a,b,c]=r.querySelectorAll('input,select');conds[a.value]={on:a.checked,dir:b.value,limit:c.value}});load()};
+ $('need').value=D.need;$('need').max=Math.max(1,D.active);$('hold').value=D.hold;
+ $('cd').replaceChildren(...D.conds.map(c=>{const r=el('tr'),l=el('label'),x=el('input'),s=el('select'),n=el('input'),A=e=>{const d=el('td');d.append(e);r.append(d)};
+  x.type='checkbox';x.value=c.name;x.checked=c.on;l.append(x,c.name);s.append(new Option('높을수록','high'),new Option('낮을수록','low'));s.value=c.dir;s.setAttribute('aria-label',c.name+' 위험한 방향');
+  n.type='text';n.inputMode='decimal';n.value=c.own?c.limit:'';n.placeholder=c.limit==null?'값 없음':`자동 ${c.limit}`;n.setAttribute('aria-label',c.name+' 기준값');x.onchange=s.onchange=n.onchange=ch;A(l);A(s);A(n);return r}))}
+const fresh=()=>{conds=null;shown=null;picked=null;$('from').value=$('to').value='';$('need').value=2;$('hold').value=3};
+$('group').onchange=()=>{fresh();load()};['from','to','need','hold','ue'].forEach(i=>$(i).onchange=load);
+$('all').onclick=()=>{$('from').value=$('to').value='';load()};$('def').onclick=()=>{conds=null;$('need').value=2;$('hold').value=3;$('ue').checked=false;load()};
+$('pick').onclick=$('back').onclick=e=>{e.preventDefault();parent.closeGraph()};
+document.querySelectorAll('#ov input').forEach(x=>x.onchange=()=>{show[x.value]=x.checked;document.querySelector(`[data-k=${x.value}]`).hidden=!x.checked;panels()});
+// ---- 저장: 화면이 어두운 모드여도 항상 흰 배경으로 만듦
+const CSS=`text{font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:12px;fill:#566a71}.h{font-size:15px;font-weight:700;fill:#16282e}.H{font-size:20px;font-weight:700;fill:#16282e}.gl{stroke:#e6ecee}.l1,.l2{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.l1{stroke:#2a78d6}.l2{stroke:#eb6834}.lim{stroke:#566a71;stroke-dasharray:5 4;stroke-width:1.5}.rk{fill:#dc3c3d;opacity:.16}.rt,.bk{fill:#dc3c3d}.ft{fill:#566a71;opacity:.22}.fb{fill:#566a71}.bn{fill:#d3dde0}`;
+const order=()=>[...Object.keys(D.series),DAY].filter(n=>picked.has(n));
+function sheet(list,W=1000,M=24,head=true){const IW=W-2*M,o=sv('svg',{xmlns:NS});sv('style',{},o,CSS);const bg=sv('rect',{width:W,fill:'#fff'},o);let y=M;
+ const title=$('xt').value.trim();if(head&&title){sv('text',{x:M,y:y+16,class:'H'},o,title);y+=30}
+ const f=t=>{const d=new Date(t);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`},sc=scale(IW);
+ if(head)sv('text',{x:M,y:y+11},o,`${D.groups.length>1?D.group+', ':''}${f(sc.t0)} ~ ${f(sc.t1-1)}`);if(head)y+=24;
+ const S=list.filter(n=>n!==DAY),has=k=>S.some(n=>D.series[n].v.some((x,i)=>x!=null&&D.series[n].e[i]===k));
+ if(S.length){let x=M;const key=(cls,t,box)=>{if(box){sv('rect',{x,y:y,width:18,height:12,class:cls[0]},o);sv('rect',{x,y:box>0?y:y+9,width:18,height:3,class:cls[1]},o)}else sv('path',{d:`M${x} ${y+6}h18`,class:cls},o);const e=sv('text',{x:x+24,y:y+10},o,t);x+=24+[...t].reduce((a,c)=>a+(c>'\u1100'?12:6.5),0)+20};
+  if(has(0))key('l1','측정값');if(has(1))key('l2','추정값(예측·생성)');if(show.rk&&D.periods.length)key(['rk','rt'],'부식 위험 구간',1);if(show.ft&&S.some(n=>D.fault[n]))key(['ft','fb'],'센서 고장',-1);if(show.lim&&S.some(n=>D.conds.find(c=>c.name===n).on))key('lim','기준값');y+=26}
+ list.forEach((n,i)=>{const day=n===DAY,P=day?{s:daySvg(IW),h:DH+24,txt:'회색은 판정하지 못한 날'}:panelSvg(n,IW,n===S.at(-1));if(!P)return;
+  sv('text',{x:M,y:y+13,class:'h'},o,day?'날짜별 위험 시간':n);sv('text',{x:W-M,y:y+13,'text-anchor':'end'},o,P.txt);y+=20;const g=sv('g',{transform:`translate(${M} ${y})`},o);g.append(...P.s.childNodes);y+=P.h+12});
+ const Ht=Math.ceil(y+M-12);bg.setAttribute('height',Ht);for(const [k,v] of Object.entries({width:W,height:Ht,viewBox:`0 0 ${W} ${Ht}`}))o.setAttribute(k,v);
+ return{xml:new XMLSerializer().serializeToString(o),W,H:Ht}}
+async function png(q){const u=URL.createObjectURL(new Blob([q.xml],{type:'image/svg+xml'})),im=new Image();
+ try{im.src=u;await im.decode();const k=Math.min(3,16000/q.H),c=document.createElement('canvas');c.width=q.W*k;c.height=q.H*k;const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
+  return await new Promise((a,b)=>c.toBlob(z=>z?a(z):b(Error('이미지를 만들지 못했습니다.')),'image/png'))}finally{URL.revokeObjectURL(u)}}
+const base=()=>($('xt').value.trim()||(D.groups.length>1?D.group:'센서그래프')).replace(/[\\/:*?"<>|\s]+/g,'_');
+const range=()=>`${$('from').value}_${$('to').value}`.replace(/-/g,'');
+function save(b,name){const a=el('a'),u=URL.createObjectURL(b);a.href=u;a.download=name.replace(/[\\/:*?"<>|]+/g,'_');a.click();setTimeout(()=>URL.revokeObjectURL(u),3e4)}
+const say=m=>$('xi').textContent=m;
+const usable=()=>{const l=order().filter(n=>n===DAY||D.series[n].v.some(x=>x!=null));if(!l.length)throw Error('저장할 그래프를 하나 이상 고르세요. 이 기간에 값이 없는 센서는 저장되지 않습니다.');return l};
+const act=(id,fn)=>$(id).onclick=async()=>{$(id).disabled=true;try{say(await fn())}catch(e){say(e.message)}$(id).disabled=false};
+act('xg',async()=>{const l=usable(),jobs=$('xm').value==='one'?[l]:l.map(n=>[n]),svg=$('xf').value==='svg';
+ for(const j of jobs){const q=sheet(j),b=svg?new Blob([q.xml],{type:'image/svg+xml'}):await png(q);
+  save(b,`${base()}${jobs.length>1||l.length===1?'_'+(j[0]===DAY?'날짜별위험시간':j[0]):''}_${range()}.${svg?'svg':'png'}`);await new Promise(r=>setTimeout(r,250))}
+ return`그래프 파일 ${jobs.length}개를 다운로드 폴더에 저장했습니다.`+(jobs.length>1?' 브라우저가 여러 파일 다운로드를 물으면 허용을 누르세요.':'')});
+act('xp',async()=>{const l=usable();if(!navigator.clipboard||!window.ClipboardItem)throw Error('이 브라우저는 이미지 복사를 지원하지 않습니다. 그래프 저장을 쓰세요.');
+ try{await navigator.clipboard.write([new ClipboardItem({'image/png':png(sheet(l))})])}catch{throw Error('복사하지 못했습니다. 그래프 저장을 쓰세요.')}return'복사했습니다. 문서에서 Ctrl+V로 붙여 넣으세요.'});
+const csv=(rows,name)=>save(new Blob(['\ufeff'+rows.map(r=>r.map(x=>{x=x==null?'':String(x);return/[",\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x}).join(',')).join('\r\n')],{type:'text/csv'}),name);
+const iso=t=>{const d=new Date(t);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`};
+act('xd',async()=>{const l=order().filter(n=>n!==DAY);if(!l.length)throw Error('데이터를 저장할 센서를 하나 이상 고르세요.');
+ const {t0,st}=scale(1000),rows=[['시각',...l.flatMap(n=>[n,n+'_구분']),'부식위험구간']];
+ for(let i=0;i<D.n;i++){const c=l.flatMap(n=>{const q=D.series[n],f=D.fault[n]?.r.some(([a,b])=>i>=a&&i<b);return[q.v[i],f?'고장':q.v[i]==null?'':q.e[i]?'추정':'측정']});
+  if(c.every(x=>x==null||x===''))continue;const t=t0+st*i;rows.push([iso(t),...c,D.periods.some(p=>t+st/2>=T(p.s)&&t+st/2<T(p.e))?1:0])}
+ csv(rows,`${base()}_데이터_${range()}.csv`);return`그래프에 쓴 평균값 ${(rows.length-1).toLocaleString()}행을 저장했습니다. 원래 측정 간격의 값은 결과 폴더에 있습니다.`});
+act('xr',async()=>{if(!D.periods.length)throw Error('저장할 위험 구간이 없습니다.');const a=D.conds.filter(c=>c.on);
+ csv([['시작','끝','시간',...a.map(c=>c.name+'_평균'),'주로 걸린 조건'],...D.periods.map(p=>[iso(T(p.s)),iso(T(p.e)),p.h,...a.map(c=>p.mean[c.name]),p.hit.join(' / ')])],`${base()}_위험구간_${range()}.csv`);return`위험 구간 ${D.periods.length}개를 저장했습니다.`});
+// ---- 1장 보고서
+let RD=null,rsel=null,chartQ=null;const ymd=t=>{const d=new Date(t);return`${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.`};
+const keep=(k,v)=>{try{if(v==null)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch{return''}};
+const li=(id,a)=>$(id).replaceChildren(...a.map(x=>el('li',x)));
+const lead=k=>D.notes.filter(n=>n[0]===k).map(n=>n[1].split('. ')[0].replace(/\.$/,''));
+function words(){const P=D.periods,L=P.reduce((a,p)=>!a||p.h>a.h?p:a,null),a=D.conds.filter(c=>c.on),s=[];
+ if(!D.judged)s.push('판정에 쓸 센서값이 모자라 부식 조건을 판정하지 못함');
+ else if(!P.length)s.push(`판정한 ${D.judged.toLocaleString()}시간 중 부식 조건 기준에 걸린 구간 없음`);
+ else{s.push(`부식 조건은 ${ft(T(P[0].s))}에 처음 시작되어 ${dur(P[0].h)} 이어짐`);
+  s.push(`위험 구간 ${P.length}개, 합계 ${D.risk.toLocaleString()}시간(판정 시간의 ${pc(D.risk/D.judged)})`+(P.length>1?`. 가장 긴 구간은 ${ft(T(L.s))}부터 ${dur(L.h)}`:''));
+  for(const x of lead('위험 구간의 주된 조건'))s.push('위험 구간에서 조건에 걸린 시간 비율: '+x)}
+ for(const x of lead('기간 앞뒤 변화'))s.push('기간 앞 1/3과 뒤 1/3 평균 변화: '+x);
+ const F=Object.entries(D.fault);if(F.length)s.push('센서 고장으로 제외한 값: '+F.map(([k,v])=>`${k} ${v.n.toLocaleString()}행`).join(', '));
+ li('s',s);
+ const own=a.filter(c=>c.own).length,n=[];
+ if(a.length)n.push(`판정 기준: ${a.map(c=>`${c.name} ${nf(c.limit)} ${c.dir==='low'?'이하':'이상'}`).join(', ')} 중 ${D.need}개 이상이 ${D.hold}시간 이상 이어진 구간. `+(own===a.length?'기준값은 직접 입력함.':own?`${a.filter(c=>c.own).map(c=>c.name).join(', ')} 기준값은 직접 입력했고, 나머지는 이 데이터의 상·하위 25% 값(상대 기준)임.`:'기준값은 이 데이터의 상·하위 25% 값(상대 기준)임.'));
+ if(D.est_share)n.push(`전체 값의 ${pc(D.est_share)}는 예측하거나 생성한 추정값이며, 위험 판정에 ${$('ue').checked?'포함함':'넣지 않음'}.`);
+ n.push('부식되기 쉬운 수질 조건을 찾은 결과임. 실제 부식 여부는 부식 속도 측정, 철 농도, 육안 점검으로 확인해야 함.');li('n',n);
+ $('k').replaceChildren(...[['위험 조건 첫 시작',P.length?ft(T(P[0].s)):D.judged?'없음':'판정 불가'],['위험 시간 비율',D.judged?pc(D.risk/D.judged):'판정 불가'],['가장 긴 구간',L?dur(L.h):D.judged?'없음':'판정 불가'],['추정값 비율',pc(D.est_share)]].map(([x,y])=>{const v=el('div');v.append(el('span',x),el('b',y));return v}));
+ const top=[...P].sort((x,y)=>y.h-x.h).slice(0,5).sort((x,y)=>T(x.s)-T(y.s));$('b').replaceChildren(...[['시작','끝','길이','주로 걸린 조건'],...top.map(p=>[ft(T(p.s)),ft(T(p.e)),dur(p.h),p.hit.join(', ')||'번갈아 걸림'])].map((r,i)=>{const t=el('tr');t.append(...r.map(x=>el(i?'td':'th',x)));return t}));
+ $('bh').dataset.t=P.length>5?`위험 구간(전체 ${P.length}개 중 긴 순서로 5개)`:'위험 구간'}
+const rlist=()=>[...Object.keys(D.series),DAY].filter(n=>rsel.has(n)&&(n===DAY||D.series[n].v.some(x=>x!=null)));
+const draft=(l,h)=>{const a=H,b=DH;H=h;DH=h;try{return sheet(l,680,0,false)}finally{H=a;DH=b}};
+function page(){const l=rlist(),tb=$('rt').checked&&D.periods.length>0;$('t').textContent=$('r1').value.trim()||'센서 데이터 분석 보고서';
+ const {t0,t1}=scale(680),dt=$('r3').value;$('m').textContent=[D.groups.length>1?'대상: '+D.group:'',`분석 기간: ${ymd(t0)} ~ ${ymd(t1-1)}`,$('r2').value.trim()&&'작성: '+$('r2').value.trim(),dt&&'작성일: '+ymd(T(dt+'T00:00'))].filter(Boolean).join('  |  ');
+ $('k').hidden=!$('rk').checked;$('ch').hidden=$('c').hidden=!l.length;$('b').hidden=$('bh').hidden=!tb;
+ let i=0;document.querySelectorAll('#a4 h2').forEach(h=>{if(!h.hidden)h.textContent=`${++i}. ${h.id==='ch'?'센서 흐름':h.id==='bh'?h.dataset.t:i===1?'요약':'판정 기준과 유의사항'}`});
+ const A=$('a4'),W=$('c').clientWidth||643;$('c').replaceChildren();const last=$('n'),mm=A.offsetWidth/210,room=A.getBoundingClientRect().top+(297-13)*mm-last.getBoundingClientRect().bottom;let bad=room<0;chartQ=null;
+ if(l.length){const x=draft(l,60).H,y=draft(l,100).H,f=q=>{const u=q*680/W;return Math.floor(60+(u-x)*40/(y-x))},h=Math.min(170,f(room-4));bad=h<50;
+  const q=draft(l,Math.max(50,h));$('c').innerHTML=q.xml.replace(/<style>.*?<\/style>/s,'');$('c').firstChild.setAttribute('height',q.H*W/680);$('c').firstChild.removeAttribute('width');
+  chartQ=()=>draft(l,Math.max(46,Math.min(160,f((room-4)-5*mm))))}
+ $('rw').hidden=!bad;$('rw').textContent=bad?'한 장에 다 들어가지 않습니다. 그래프나 넣을 내용을 줄이거나 글을 짧게 고치세요.':'';$('rh').disabled=$('rp').disabled=bad}
+const pageCss=el('style','@page{size:A4;margin:0}');
+$('ro').onclick=()=>{if(RD!==D){RD=D;words()}const names=Object.keys(D.series);rsel=new Set(rsel?[...names,DAY].filter(n=>rsel.has(n)):names.filter(n=>shown.has(n)).slice(0,4));
+ if(!$('r1').value)$('r1').value=$('xt').value.trim()||(D.groups.length>1?D.group+' ':'')+'수질 센서 분석 보고서';if(!$('r2').value)$('r2').value=keep('author');if(!$('r3').value){const d=new Date();$('r3').value=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`}
+ $('rc').replaceChildren(...[...names,DAY].map(n=>{const w=el('label'),x=el('input');x.type='checkbox';x.checked=rsel.has(n);x.onchange=()=>{x.checked?rsel.add(n):rsel.delete(n);page()};w.append(x,n===DAY?'날짜별 위험 시간':n);return w}));
+ document.querySelector('main').hidden=true;$('rv').hidden=false;document.body.classList.add('rep');document.head.append(pageCss);scrollTo(0,0);$('rs').textContent='';page()};
+$('rx').onclick=()=>{$('rv').hidden=true;document.querySelector('main').hidden=false;document.body.classList.remove('rep');pageCss.remove();panels();days()};
+['r1','r2','r3'].forEach(i=>$(i).oninput=()=>{if(i==='r2')keep('author',$('r2').value);page()});$('rk').onchange=$('rt').onchange=page;$('rr').onclick=()=>{words();page()};
+for(const i of['s','n']){$(i).oninput=page;$(i).onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}}
+$('rp').onclick=()=>{$('rs').textContent='인쇄 창의 대상에서 PDF로 저장을 고르세요.';const o=document.title;document.title=rname();print();document.title=o};
+const rname=()=>($('r1').value.trim()||'보고서').replace(/[\\/:*?"<>|\s]+/g,'_');
+const rows=id=>$(id).innerText.split('\n').map(x=>x.trim()).filter(Boolean);
+$('rh').onclick=async()=>{const b=$('rh');b.disabled=true;$('rs').textContent='한글 파일을 만드는 중입니다.';try{
+ let chart=null;if(chartQ){const z=await png(chartQ()),u=new Uint8Array(await z.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));chart={png:btoa(s)}}
+ const r=await api('hwpx',{title:$('t').textContent,meta:$('m').textContent,summary:rows('s'),notes:rows('n'),chart,kpi:$('rk').checked?[...$('k').children].map(x=>[...x.children].map(y=>y.textContent)):null,
+  table:$('b').hidden?null:[...$('b').rows].map(r=>[...r.cells].map(c=>c.textContent)),table_title:$('bh').dataset.t});
+ save(new Blob([Uint8Array.from(atob(r.file),c=>c.charCodeAt(0))],{type:'application/hwp+zip'}),rname()+'.hwpx');$('rs').textContent='한글 파일을 다운로드 폴더에 저장했습니다.'}catch(e){$('rs').textContent=e.message}b.disabled=false};
+let rz;onresize=()=>{if(document.body.classList.contains('rep'))return;clearTimeout(rz);rz=setTimeout(()=>{if(D){panels();days()}},150)};
+load();
+}</script></body></html>
